@@ -26,7 +26,13 @@ pub struct RecordAdvertisementEventJob {
 #[job]
 impl RecordAdvertisementEventJob {
     async fn handle(self) -> laravel::Result<()> {
-        if Advertisement::query().find(self.advertisement_id).await?.is_none() {
+        // An ad trashed (or deleted) since the dispatch records nothing, as PHP's soft-delete
+        // scoped `find` gives null.
+        let kept = Advertisement::query()
+            .filter(Advertisement::id.eq(self.advertisement_id) & Advertisement::kept())
+            .exists()
+            .await?;
+        if !kept {
             return Ok(());
         }
         let placement = self.placement.map(PlacementRef::Id);

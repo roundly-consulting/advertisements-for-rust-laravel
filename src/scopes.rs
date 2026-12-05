@@ -94,18 +94,30 @@ impl AdvertisementQuery for Builder<Advertisement> {
                 self.filter(Advertisement::targeting.is_null())
             });
         };
-        let matched: Vec<i64> = self
+        // Only the key and the rules are read (the PHP `get(['id', 'targeting'])`), never the
+        // full rows of every targeted ad.
+        let targeted: Vec<i64> = self
             .clone()
             .filter(Advertisement::targeting.is_not_null())
-            .get()
-            .await?
+            .pluck(Advertisement::id)
+            .await?;
+        let rows: Vec<TargetedRow> = if targeted.is_empty() {
+            Vec::new()
+        } else {
+            laravel::db::table(<Advertisement as laravel::model::Model>::META.table)
+                .select(["id", "targeting"])
+                .filter(laravel::db::col("id").is_in(targeted))
+                .get()
+                .await?
+        };
+        let matched: Vec<i64> = rows
             .into_iter()
-            .filter(|ad| {
-                ad.targeting
+            .filter(|row| {
+                row.targeting
                     .as_ref()
                     .is_some_and(|targeting| targeting.matches(viewer, see_all))
             })
-            .map(|ad| ad.id)
+            .map(|row| row.id)
             .collect();
         let matched = Advertisement::id.is_in(matched);
         Ok(if policy.untargeted_match {
@@ -114,4 +126,11 @@ impl AdvertisementQuery for Builder<Advertisement> {
             self.filter(matched)
         })
     }
+}
+
+/// The two columns the targeting pre-pass reads.
+#[derive(laravel::db::FromRow)]
+struct TargetedRow {
+    id: i64,
+    targeting: Option<Targeting>,
 }

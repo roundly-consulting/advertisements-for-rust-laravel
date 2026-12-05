@@ -286,3 +286,102 @@ async fn targeting_off_serves_every_ad(app: Application) -> laravel::Result<()> 
     assert_eq!(served, 1);
     Ok(())
 }
+
+#[laravel::test(app = create_buffered_sync)]
+async fn the_buffered_job_skips_a_trashed_ad(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let (ad, _) = live_ad().await?;
+    let api = advertisements().await?;
+    let trashed = api.delete(&ad).await?;
+    assert!(api.track_click(&trashed, None, None).await?.is_none());
+    assert_eq!(AdvertisementEvent::query().count().await?, 0);
+    let stored: Vec<i64> = Advertisement::query()
+        .filter(Advertisement::id.eq(ad.id))
+        .pluck(Advertisement::clicks_count)
+        .await?;
+    assert_eq!(stored, [0]);
+    Ok(())
+}
+
+/// A host listener on clicks that always fails.
+fn create_with_failing_listener() -> Application {
+    common::configure_with(&[("ADVERTISEMENTS_TRACKING_BUFFERED", "true")])
+        .with_events(|events, _config| {
+            events.listen(
+                async |_e: laravel::event::Event<advertisements_for_rust_laravel::events::ClickRecorded>| {
+                    Err::<(), laravel::Error>(laravel::Error::msg("listener failed"))
+                },
+            );
+        })
+        .create()
+}
+
+#[laravel::test(app = create_with_failing_listener)]
+async fn a_failing_listener_never_fails_a_stored_record(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let (ad, _) = live_ad().await?;
+    let api = advertisements().await?;
+    // The sync queue runs the job at once: its retry would record the click twice.
+    assert!(api.track_click(&ad, None, None).await?.is_none());
+    assert_eq!(AdvertisementEvent::query().count().await?, 1);
+    let stored: Vec<i64> = Advertisement::query()
+        .filter(Advertisement::id.eq(ad.id))
+        .pluck(Advertisement::clicks_count)
+        .await?;
+    assert_eq!(stored, [1]);
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn tracking_rows_reach_kept_ads_and_placements_only(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let (ad, mut placement) = live_ad().await?;
+    let api = advertisements().await?;
+    let event = api
+        .track_click(&ad, Some(&placement.id.into()), None)
+        .await?
+        .expect("recorded at once");
+    assert_eq!(event.placement().await?.map(|found| found.id), Some(placement.id));
+    assert_eq!(event.tracked().await?.map(|found| found.id), Some(ad.id));
+    placement.trash().await?;
+    api.delete(&ad).await?;
+    assert!(event.placement().await?.is_none());
+    assert!(event.tracked().await?.is_none());
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn the_targeting_pre_pass_reads_two_columns(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let (mut ad, placement) = live_ad().await?;
+    ad.set_targeting(Some(Targeting::countries(["SK"]))).await?;
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let log = std::sync::Arc::clone(&seen);
+    laravel::db::listen(move |query| {
+        log.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(query.sql.clone());
+    });
+    let served = advertisements()
+        .await?
+        .targeted_in(&(&placement).into(), Some(Viewer::Country("SK".to_owned())))
+        .await?
+        .count()
+        .await?;
+    assert_eq!(served, 1);
+    let statements = seen.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+    // Unquoted, so the check reads the same on every driver.
+    let pre_pass: Vec<String> = statements
+        .iter()
+        .map(|sql| sql.replace(['"', '`'], ""))
+        .filter(|sql| sql.contains("targeting is not null"))
+        .collect();
+    assert_ne!(pre_pass.len(), 0, "the pre-pass ran");
+    for sql in &pre_pass {
+        assert!(
+            sql.starts_with("select id from") || sql.starts_with("select advertisements.id from"),
+            "{sql}"
+        );
+    }
+    Ok(())
+}

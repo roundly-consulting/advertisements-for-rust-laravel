@@ -115,9 +115,14 @@ impl RecordAdvertisementEvent {
             Ok(event)
         })
         .await?;
-        match kind {
-            AdvertisementEventType::Impression => ImpressionRecorded { event: event.clone() }.dispatch().await?,
-            AdvertisementEventType::Click => ClickRecorded { event: event.clone() }.dispatch().await?,
+        // The row and the counter are committed: a failing listener is reported, never returned,
+        // or the buffered job's retry would record the impression (or click) twice.
+        let dispatched = match kind {
+            AdvertisementEventType::Impression => ImpressionRecorded { event: event.clone() }.dispatch().await,
+            AdvertisementEventType::Click => ClickRecorded { event: event.clone() }.dispatch().await,
+        };
+        if let Err(error) = dispatched {
+            laravel::report(error);
         }
         Ok(event)
     }
