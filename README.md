@@ -31,7 +31,18 @@ Requires Rust 1.99 and Laravel Rust 0.2.
 
 ```bash
 cargo add advertisements-for-rust-laravel
+cargo add media-library-for-rust-laravel
+cargo add sluggable-for-rust-laravel
+cargo add money-for-rust-laravel
+cargo add geolocation-for-rust-laravel
+cargo add http-client-rate-limits-for-rust-laravel
+cargo add package-toolkit-for-rust-laravel
 ```
+
+Your code names the providers and types of the crates it builds on, which it doesn't re-export.
+The crate's `sqlite`, `postgres` and `mysql` features are for standalone builds, tests and docs.rs
+only: the host's own `laravel-rust` driver feature (`database-sqlite`, `database-postgres` or
+`database-mysql`) completes the build.
 
 Register the providers it builds on, then its own (creatives live in the media library):
 
