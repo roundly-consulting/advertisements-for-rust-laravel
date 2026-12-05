@@ -109,10 +109,14 @@ async fn geo_stamping_records_the_country_and_location(app: Application) -> lara
     assert_eq!(event.country_code.as_deref(), Some("SK"));
     assert_eq!(event.placement_id, Some(placement.id));
     let meta = event.meta.expect("meta");
-    assert_eq!(
-        meta.0.keys().collect::<Vec<_>>(),
-        ["ip", "campaign", "region", "city", "latitude", "longitude"]
-    );
+    let mut keys: Vec<&str> = meta.0.keys().map(String::as_str).collect();
+    let mut expected = vec!["ip", "campaign", "region", "city", "latitude", "longitude"];
+    if !common::on_sqlite() {
+        // PostgreSQL stores JSON without its key order: compare the set there.
+        keys.sort_unstable();
+        expected.sort_unstable();
+    }
+    assert_eq!(keys, expected);
     geo.assert_located("1.2.3.4");
     events.assert_dispatched::<ClickRecorded>();
     assert_eq!(ad.clicks_by_country().await?, vec![("SK".to_owned(), 1)]);
