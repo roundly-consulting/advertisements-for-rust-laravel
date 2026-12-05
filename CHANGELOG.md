@@ -6,6 +6,25 @@ All notable changes to `advertisements-for-rust-laravel` are documented in this 
 
 ## Unreleased
 
+### Fixed
+
+- Slug history works: the provider observes ads, categories and placements with sluggable.
+- A moment passed to `publish`, `expire` or the data is cut to the second, so `publish(now)`
+  publishes at once.
+- Pruning reports an ad that fails to go and carries on; a force delete removes the row before the
+  creatives.
+- The buffered job skips an ad trashed since the dispatch.
+- A trash is a quiet write: no `Updated<M>` event, as Eloquent's soft delete.
+- A failing tracking listener is reported instead of failing a stored record (no double count on
+  retry).
+- The targeting pre-pass reads only `id` and `targeting`.
+- `AdvertisementEvent::tracked()` hides trashed ads.
+
+### Added
+
+- `Category::advertisements()`, `AdvertisementEvent::placement()`, `Advertisement::set_price` and
+  `From<&Request> for Viewer`.
+
 ### Added
 
 - Port of `advertisements-for-laravel` 2.0: categories (tree), placements, advertisements with

@@ -4,7 +4,7 @@ use laravel::time::Timestamp;
 use crate::data::Meta;
 use crate::enums::AdvertisementEventType;
 use crate::error::AdvertisementsError;
-use crate::models::{Advertisement, now};
+use crate::models::{Advertisement, Placement, now};
 
 /// One impression or click: the ad, the placement (if known), the viewer's country (with geo
 /// stamping on), when it happened and its meta (ip, user agent, referrer, location, custom keys).
@@ -35,13 +35,32 @@ pub struct AdvertisementEvent {
 }
 
 impl AdvertisementEvent {
-    /// The tracked advertisement (trashed ones too).
+    /// The tracked advertisement, when it is kept (the PHP `advertisement` relation, which the
+    /// soft-delete scope hides once the ad is trashed).
     ///
     /// # Errors
     ///
     /// A database error.
     pub async fn tracked(&self) -> Result<Option<Advertisement>, AdvertisementsError> {
-        Ok(Advertisement::query().find(self.advertisement_id).await?)
+        Ok(Advertisement::query()
+            .filter(Advertisement::id.eq(self.advertisement_id) & Advertisement::kept())
+            .first()
+            .await?)
+    }
+
+    /// The placement it was shown in, when it is kept (the PHP `placement` relation).
+    ///
+    /// # Errors
+    ///
+    /// A database error.
+    pub async fn placement(&self) -> Result<Option<Placement>, AdvertisementsError> {
+        let Some(placement) = self.placement_id else {
+            return Ok(None);
+        };
+        Ok(Placement::query()
+            .filter(Placement::id.eq(placement) & Placement::kept())
+            .first()
+            .await?)
     }
 
     /// Counts per stamped country of `kind` rows for `advertisement`, by country code.

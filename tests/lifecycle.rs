@@ -344,3 +344,131 @@ async fn factories_build_every_state(app: Application) -> laravel::Result<()> {
     testing_for_rust_laravel::json::assert_no_class_names(&serde_json::to_value(&published)?);
     Ok(())
 }
+
+fn create_with_history() -> Application {
+    common::create_with(&[("ADVERTISEMENTS_SLUG_HISTORY", "true")])
+}
+
+#[laravel::test(app = create_with_history)]
+async fn slug_history_records_a_renamed_ad(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let api = advertisements().await?;
+    let ad = api.create(AdvertisementData::new("Sale")).await?;
+    let renamed = api.update(&ad, AdvertisementData::new("Clearance")).await?;
+    assert_eq!(renamed.slug.get("en"), Some("clearance"));
+    let history = laravel::db::table("slug_history")
+        .filter(laravel::db::col("sluggable_id").eq(ad.id))
+        .count()
+        .await?;
+    assert_eq!(history, 1);
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn a_precise_moment_counts_as_the_stored_second(app: Application) -> laravel::Result<()> {
+    app.travel_to(
+        "2026-09-28T12:00:00.750Z"
+            .parse::<Timestamp>()
+            .map_err(|error| laravel::Error::msg(error.to_string()))?,
+    );
+    let api = advertisements().await?;
+    let ad = api.create(AdvertisementData::new("Now")).await?;
+    let published = api.publish(&ad, Some(now())).await?;
+    assert_eq!(published.status, AdvertisementStatus::Published);
+    assert!(published.is_active());
+    let expired = api.expire(&published, Some(now())).await?;
+    assert_eq!(expired.status, AdvertisementStatus::Expired);
+    Ok(())
+}
+
+static UPDATES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Counts the framework's `Updated` events of ads and categories.
+fn counting_updates() -> Application {
+    common::configure()
+        .with_events(|events, _config| {
+            events.listen(
+                async |_e: laravel::event::Event<laravel::model::Updated<Advertisement>>| {
+                    UPDATES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    Ok::<(), laravel::Error>(())
+                },
+            );
+            events.listen(async |_e: laravel::event::Event<laravel::model::Updated<Category>>| {
+                UPDATES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                Ok::<(), laravel::Error>(())
+            });
+        })
+        .create()
+}
+
+#[laravel::test(app = counting_updates)]
+async fn a_trash_is_no_update(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let api = advertisements().await?;
+    let ad = api.create(AdvertisementData::new("Gone")).await?;
+    let mut category = Category::factory().create().await?;
+    let before = UPDATES.load(std::sync::atomic::Ordering::SeqCst);
+    api.delete(&ad).await?;
+    category.trash().await?;
+    assert_eq!(UPDATES.load(std::sync::atomic::Ordering::SeqCst), before);
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn a_category_lists_its_kept_ads(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let api = advertisements().await?;
+    let category = Category::factory().create().await?;
+    let kept = api
+        .create(AdvertisementData::new("Kept").category(CategoryRef::Id(category.id)))
+        .await?;
+    let gone = api
+        .create(AdvertisementData::new("Gone").category(CategoryRef::Id(category.id)))
+        .await?;
+    api.delete(&gone).await?;
+    let ids: Vec<i64> = category.advertisements().await?.into_iter().map(|ad| ad.id).collect();
+    assert_eq!(ids, [kept.id]);
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn one_ad_that_fails_to_prune_never_blocks_the_others(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    if !common::on_sqlite() {
+        return Ok(());
+    }
+    let api = advertisements().await?;
+    let mut expired = Vec::new();
+    for name in ["First", "Second", "Third"] {
+        expired.push(
+            api.create(AdvertisementData::new(name).expires_at(now() - hours(1)))
+                .await?,
+        );
+    }
+    let stuck = expired[0].id;
+    laravel::db::default_connection()?
+        .query(laravel::db::sqlx::AssertSqlSafe(format!(
+            "CREATE TRIGGER keep_one BEFORE DELETE ON advertisements WHEN OLD.id = {stuck} \
+             BEGIN SELECT RAISE(ABORT, 'locked'); END"
+        )))
+        .unprepared()
+        .await?;
+    assert_eq!(api.prune(0).await?, 2);
+    let left: Vec<i64> = Advertisement::query().pluck(Advertisement::id).await?;
+    assert_eq!(left, vec![stuck]);
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn a_price_set_in_memory_saves(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let api = advertisements().await?;
+    let mut ad = api.create(AdvertisementData::new("Bike")).await?;
+    ad.set_price(Some(&Money::of_minor(990, "EUR")?)).await?;
+    assert_eq!(ad.price()?, Some(Money::of_minor(990, "EUR")?));
+    let stored = Advertisement::query().find(ad.id).await?.expect("stored");
+    assert_eq!(stored.price()?, Some(Money::of_minor(990, "EUR")?));
+    ad.set_price(None).await?;
+    assert_eq!(ad.price()?, None);
+    Ok(())
+}

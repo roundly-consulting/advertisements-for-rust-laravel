@@ -262,6 +262,25 @@ impl Advertisement {
         )?)
     }
 
+    /// Stores the price (the PHP `$ad->price = …` through the money cast, then `save()`): the
+    /// minor amount and the currency columns; `None` clears the amount and keeps the currency, as
+    /// an update does. Like the PHP model's `save()`, no package event follows.
+    ///
+    /// # Errors
+    ///
+    /// An amount the column can't hold, an unregistered currency, or a database error.
+    pub async fn set_price(&mut self, price: Option<&Money>) -> Result<(), AdvertisementsError> {
+        let (price_minor, currency) = match price {
+            Some(price) => {
+                let (amount, code) = MoneyColumns::write("price", price)?;
+                (Some(amount), Some(code))
+            }
+            None => (None, self.currency.clone()),
+        };
+        update!(self { price_minor, currency }).await?;
+        Ok(())
+    }
+
     /// The author, when it has one.
     #[must_use]
     pub fn author(&self) -> Option<ModelRef> {

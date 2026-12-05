@@ -24,7 +24,8 @@ impl DeleteAdvertisement {
     pub async fn execute(&self, advertisement: &Advertisement) -> Result<Advertisement, AdvertisementsError> {
         let mut saved = advertisement.clone();
         let deleted_at = Some(now());
-        update!(saved { deleted_at }).await?;
+        // Quietly, as Eloquent's soft delete is a plain query update: no `Updated` event.
+        update!(saved { deleted_at }).quietly().await?;
         AdvertisementDeleted {
             advertisement: saved.clone(),
         }

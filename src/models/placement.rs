@@ -102,7 +102,8 @@ impl Placement {
     /// A database error.
     pub async fn trash(&mut self) -> Result<(), AdvertisementsError> {
         let deleted_at = Some(now());
-        update!(self { deleted_at }).await?;
+        // Quietly, as Eloquent's soft delete is a plain query update: no `Updated` event.
+        update!(self { deleted_at }).quietly().await?;
         Ok(())
     }
 

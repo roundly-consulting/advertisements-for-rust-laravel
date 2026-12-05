@@ -53,6 +53,12 @@ impl Viewer {
     }
 }
 
+impl From<&laravel::http::Request> for Viewer {
+    fn from(request: &laravel::http::Request) -> Self {
+        Self::from_request(request)
+    }
+}
+
 impl From<Location> for Viewer {
     fn from(location: Location) -> Self {
         Self::Location(location)

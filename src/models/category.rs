@@ -121,6 +121,20 @@ impl Category {
         Ok(found)
     }
 
+    /// Its kept advertisements, by id (the PHP `advertisements` relation).
+    ///
+    /// # Errors
+    ///
+    /// A database error.
+    pub async fn advertisements(&self) -> Result<Vec<super::Advertisement>, AdvertisementsError> {
+        use super::Advertisement;
+        Ok(Advertisement::query()
+            .filter(Advertisement::category_id.eq(Some(self.id)) & Advertisement::kept())
+            .order_by(Advertisement::id.asc())
+            .get()
+            .await?)
+    }
+
     /// Soft-deletes the category (its ads keep pointing at it, as in PHP).
     ///
     /// # Errors
@@ -128,7 +142,8 @@ impl Category {
     /// A database error.
     pub async fn trash(&mut self) -> Result<(), AdvertisementsError> {
         let deleted_at = Some(now());
-        update!(self { deleted_at }).await?;
+        // Quietly, as Eloquent's soft delete is a plain query update: no `Updated` event.
+        update!(self { deleted_at }).quietly().await?;
         Ok(())
     }
 

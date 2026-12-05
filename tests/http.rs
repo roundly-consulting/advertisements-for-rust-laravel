@@ -19,7 +19,8 @@ async fn show(Params(slug): Params<String>) -> laravel::Result<String> {
 
 async fn serve(request: Request) -> laravel::Result<String> {
     let ads = advertisements().await?;
-    let viewer = Viewer::from_request(&request);
+    let viewer = Viewer::from(&request);
+    assert_eq!(viewer, Viewer::from_request(&request));
     let Some(ad) = ads.targeted_in(&"sidebar".into(), Some(viewer)).await?.first().await? else {
         return Ok("none".to_owned());
     };
