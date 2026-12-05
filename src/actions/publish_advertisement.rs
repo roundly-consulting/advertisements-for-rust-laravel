@@ -4,7 +4,7 @@ use laravel::time::Timestamp;
 use crate::enums::AdvertisementStatus;
 use crate::error::AdvertisementsError;
 use crate::events::AdvertisementPublished;
-use crate::models::{Advertisement, now};
+use crate::models::{Advertisement, now, second};
 
 /// Publishes an advertisement at `at` (default: now): scheduled for a future moment, published
 /// otherwise. Dispatches [`AdvertisementPublished`].
@@ -29,7 +29,7 @@ impl PublishAdvertisement {
         at: Option<Timestamp>,
     ) -> Result<Advertisement, AdvertisementsError> {
         let now = now();
-        let at = at.unwrap_or(now);
+        let at = at.map_or(now, second);
         let status = if at > now {
             AdvertisementStatus::Scheduled
         } else {

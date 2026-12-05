@@ -6,7 +6,7 @@ use crate::data::AdvertisementData;
 use crate::error::AdvertisementsError;
 use crate::events::AdvertisementUpdated;
 use crate::models::advertisement::status_at;
-use crate::models::{Advertisement, locale, now};
+use crate::models::{Advertisement, locale, now, second};
 use crate::support::resolvers;
 
 /// Edits an advertisement (the PHP `UpdateAdvertisement`): the name in the current locale always,
@@ -68,8 +68,8 @@ impl UpdateAdvertisement {
             });
         }
         let meta = data.meta.clone().unwrap_or_else(|| saved.meta.clone());
-        let published_at = data.published_at.unwrap_or(saved.published_at);
-        let expires_at = data.expires_at.unwrap_or(saved.expires_at);
+        let published_at = data.published_at.unwrap_or(saved.published_at).map(second);
+        let expires_at = data.expires_at.unwrap_or(saved.expires_at).map(second);
         let status = status_at(saved.status, published_at, expires_at, now());
         let (mut author_type, mut author_id) = (saved.author_type.clone(), saved.author_id);
         if let Some(author) = data.author.clone() {

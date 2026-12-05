@@ -4,7 +4,7 @@ use laravel::time::Timestamp;
 use crate::error::AdvertisementsError;
 use crate::events::AdvertisementExpired;
 use crate::models::advertisement::status_at;
-use crate::models::{Advertisement, now};
+use crate::models::{Advertisement, now, second};
 
 /// Sets an advertisement's expiry to `at` (default: now). The status column snapshots what the
 /// new date gives: expired for a moment that has come, the publish-date status for a future one
@@ -31,7 +31,7 @@ impl ExpireAdvertisement {
         at: Option<Timestamp>,
     ) -> Result<Advertisement, AdvertisementsError> {
         let now = now();
-        let expires_at = Some(at.unwrap_or(now));
+        let expires_at = Some(at.map_or(now, second));
         let mut saved = advertisement.clone();
         let status = status_at(saved.status, saved.published_at, expires_at, now);
         update!(saved { expires_at, status }).await?;

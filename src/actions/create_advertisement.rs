@@ -7,7 +7,7 @@ use crate::enums::AdvertisementStatus;
 use crate::error::AdvertisementsError;
 use crate::events::AdvertisementCreated;
 use crate::models::advertisement::status_at;
-use crate::models::{Advertisement, locale, now};
+use crate::models::{Advertisement, locale, now, second};
 use crate::support::resolvers;
 use crate::translations::Translations;
 
@@ -56,8 +56,8 @@ impl CreateAdvertisement {
             None => (None, None),
         };
         let meta = data.meta.flatten();
-        let published_at = data.published_at.flatten();
-        let expires_at = data.expires_at.flatten();
+        let published_at = data.published_at.flatten().map(second);
+        let expires_at = data.expires_at.flatten().map(second);
         let status = status_at(AdvertisementStatus::Draft, published_at, expires_at, now());
         let advertisement = create!(Advertisement {
             author_type,

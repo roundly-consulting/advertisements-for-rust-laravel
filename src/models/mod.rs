@@ -14,8 +14,13 @@ pub use placement::{Placement, PlacementFactory};
 
 /// Now, on a whole second (what the timestamp columns store).
 pub(crate) fn now() -> laravel::time::Timestamp {
-    let now = laravel::now().timestamp();
-    laravel::time::Timestamp::from_second(now.as_second()).unwrap_or(now)
+    second(laravel::now().timestamp())
+}
+
+/// `at` on a whole second, as the timestamp columns store it: a caller's precise moment compares
+/// with [`now`] the way the stored value will.
+pub(crate) fn second(at: laravel::time::Timestamp) -> laravel::time::Timestamp {
+    laravel::time::Timestamp::from_second(at.as_second()).unwrap_or(at)
 }
 
 /// The current locale (`en` outside an application).
