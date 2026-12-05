@@ -4,6 +4,8 @@ use crate::models::{Advertisement, now};
 
 /// Deletes every advertisement whose expiry has come, trashed ones too, for good (the PHP model's
 /// `Prunable`, run by `model:prune`; here `laravel advertisements:prune`). Returns how many went.
+/// As Laravel's `pruneAll`, an ad that fails to go is reported and the run carries on, so one bad
+/// row never blocks the others.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PruneExpiredAdvertisements {
     delete: ForceDeleteAdvertisement,
@@ -22,7 +24,7 @@ impl PruneExpiredAdvertisements {
     ///
     /// # Errors
     ///
-    /// A media or database error; the ads deleted before it stay deleted.
+    /// A database error listing the ads.
     pub async fn execute(&self, chunk: u64) -> Result<u64, AdvertisementsError> {
         let chunk = if chunk == 0 { 1000 } else { chunk };
         let cutoff = now();
@@ -44,8 +46,10 @@ impl PruneExpiredAdvertisements {
             };
             after = last.id;
             for advertisement in &batch {
-                self.delete.execute(advertisement).await?;
-                pruned += 1;
+                match self.delete.execute(advertisement).await {
+                    Ok(()) => pruned += 1,
+                    Err(error) => laravel::report(crate::error::framework(error)),
+                }
             }
         }
         Ok(pruned)

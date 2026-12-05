@@ -3,9 +3,10 @@ use crate::error::AdvertisementsError;
 use crate::events::AdvertisementDeleted;
 use crate::models::Advertisement;
 
-/// Deletes an advertisement for good (Eloquent's `forceDelete()` with the package's hooks): its
-/// creatives (trashed media too) and files go, then the row, whose join rows and tracking rows
-/// cascade (and whose slug history sluggable purges). Dispatches [`AdvertisementDeleted`], as the
+/// Deletes an advertisement for good (Eloquent's `forceDelete()` with the package's hooks): the
+/// row goes first, its join rows and tracking rows cascading (and its slug history purged by
+/// sluggable), then its creatives (trashed media too) and files, as the PHP `forceDeleted` hook
+/// cleans up after the row is gone. A failed cleanup is reported, never returned: the ad is gone. Dispatches [`AdvertisementDeleted`], as the
 /// PHP twin's delete path does.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ForceDeleteAdvertisement;
@@ -21,10 +22,12 @@ impl ForceDeleteAdvertisement {
     ///
     /// # Errors
     ///
-    /// A media or database error.
+    /// A database error deleting the row (its creatives are then untouched).
     pub async fn execute(&self, advertisement: &Advertisement) -> Result<(), AdvertisementsError> {
-        creatives::delete_creatives(advertisement).await?;
         advertisement.clone().delete().await?;
+        if let Err(error) = creatives::delete_creatives(advertisement).await {
+            laravel::report(crate::error::framework(error));
+        }
         AdvertisementDeleted {
             advertisement: advertisement.clone(),
         }
