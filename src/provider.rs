@@ -15,7 +15,7 @@ use crate::contract::AdvertisementsApi;
 use crate::creatives::{CreativeRenderer, CreativeResolver};
 use crate::error::AdvertisementsError;
 use crate::manager::AdvertisementsManager;
-use crate::models::Advertisement;
+use crate::models::{Advertisement, Category, Placement};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -51,6 +51,10 @@ impl ServiceProvider for AdvertisementsServiceProvider {
         app.views().namespace(NAMESPACE, laravel::embed!("resources/views"));
         app.instance_as(Arc::new(AdvertisementsManager) as Arc<dyn AdvertisementsApi>);
         app.instance_as(Arc::new(CreativeResolver) as Arc<dyn CreativeRenderer>);
+        // Slug history, `SlugChanged` and the `sluggable:*` commands for the three slugged models.
+        sluggable_for_rust_laravel::observe::<Advertisement>(app.events());
+        sluggable_for_rust_laravel::observe::<Category>(app.events());
+        sluggable_for_rust_laravel::observe::<Placement>(app.events());
         if app.config().section::<AdvertisementsConfig>().run_migrations {
             app.migrations().add(migrations());
         }
