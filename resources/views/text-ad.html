@@ -1,0 +1,7 @@
+{#- The text ad (the PHP twin's text-ad.blade.php). `attributes` is the merged, escaped attribute
+markup; `name`, `description` (none when blank) and `price` (formatted, or none) are escaped text. -#}
+<div {{ attributes }}>
+    <span class="advertisement-text-ad__name">{{ name }}</span>
+    {% if description %}        <span class="advertisement-text-ad__description">{{ description }}</span>
+    {% endif %}    {% if price %}        <span class="advertisement-text-ad__price">{{ price }}</span>
+    {% endif %}</div>

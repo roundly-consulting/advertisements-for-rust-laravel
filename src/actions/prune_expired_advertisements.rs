@@ -1,0 +1,53 @@
+use super::ForceDeleteAdvertisement;
+use crate::error::AdvertisementsError;
+use crate::models::{Advertisement, now};
+
+/// Deletes every advertisement whose expiry has come, trashed ones too, for good (the PHP model's
+/// `Prunable`, run by `model:prune`; here `laravel advertisements:prune`). Returns how many went.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PruneExpiredAdvertisements {
+    delete: ForceDeleteAdvertisement,
+}
+
+impl PruneExpiredAdvertisements {
+    /// The action.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            delete: ForceDeleteAdvertisement::new(),
+        }
+    }
+
+    /// Prunes in batches of `chunk` (0: 1000), by id.
+    ///
+    /// # Errors
+    ///
+    /// A media or database error; the ads deleted before it stay deleted.
+    pub async fn execute(&self, chunk: u64) -> Result<u64, AdvertisementsError> {
+        let chunk = if chunk == 0 { 1000 } else { chunk };
+        let cutoff = now();
+        let mut pruned = 0_u64;
+        let mut after = 0_i64;
+        loop {
+            let batch = Advertisement::query()
+                .filter(
+                    Advertisement::expires_at.is_not_null()
+                        & Advertisement::expires_at.le(Some(cutoff))
+                        & Advertisement::id.gt(after),
+                )
+                .order_by(Advertisement::id.asc())
+                .limit(chunk)
+                .get()
+                .await?;
+            let Some(last) = batch.last() else {
+                break;
+            };
+            after = last.id;
+            for advertisement in &batch {
+                self.delete.execute(advertisement).await?;
+                pruned += 1;
+            }
+        }
+        Ok(pruned)
+    }
+}

@@ -1,7 +1,23 @@
 # Changelog
 
-All notable changes to `package-template-for-rust-laravel` are documented in this file. The format follows
+All notable changes to `advertisements-for-rust-laravel` are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+
+### Added
+
+- Port of `advertisements-for-laravel` 2.0: categories (tree), placements, advertisements with
+  translatable names, localized slugs, money prices, author references and meta; the status
+  lifecycle (create, update, publish, unpublish, expire, archive, soft delete, restore, force
+  delete) with the PHP twin's events; scopes and placement / category / author filters.
+- Geo targeting (countries, exclusions, radius) with the twin's match rules and settings, served
+  through `targeted_in` or the `AdvertisementQuery` scopes.
+- Impression and click tracking: the row and the atomic counter in one transaction, or buffered on
+  the queue (`RecordAdvertisementEventJob`), with country and location stamping.
+- Creatives through the media library (one bucket per placement plus a fallback bucket) rendered
+  as a responsive image, else the `advertisements::text-ad` view; a swappable `CreativeRenderer`.
+- `laravel advertisements:prune` (the PHP model's `Prunable`), factories, the recording
+  `AdvertisementsFake`, and golden tests against the PHP twin's schema, targeting, text-ad and
+  scenario fixtures.
