@@ -1,14 +1,25 @@
 //! Placement and category references to keys (the PHP `PlacementResolver` / `CategoryResolver`):
-//! a model or an id as is, a slug of a kept row, else a digit-only string of up to 18 digits as
-//! the id of a kept row.
+//! a model or an id as is, a slug of a kept row, else a canonical digit-only string of up to 18
+//! digits as the id of a kept row.
+
+use package_toolkit_for_rust_laravel::reference;
 
 use crate::data::{CategoryRef, PlacementRef};
 use crate::error::AdvertisementsError;
 use crate::models::{Category, Placement};
 
-/// Whether `value` may be a key: 1–18 ASCII digits (the PHP `KeyString::isKey`).
+/// Whether `value` may be a key: 1–18 ASCII digits in canonical form (the PHP `KeyString::isKey`).
 pub(crate) fn is_key(value: &str) -> bool {
-    !value.is_empty() && value.len() <= 18 && value.bytes().all(|byte| byte.is_ascii_digit())
+    int_key(value).is_some()
+}
+
+/// The id a digit-only reference names: canonical (no leading zero, sign or space) and at most
+/// 18 digits, as the PHP twin's `KeyString::isKey`, so one row never answers to many spellings.
+fn int_key(value: &str) -> Option<i64> {
+    if value.len() > 18 {
+        return None;
+    }
+    reference::parse_int_key(value)
 }
 
 /// The placement's key; none for an unknown slug or id string.
@@ -20,10 +31,10 @@ pub(crate) async fn placement_key(placement: &PlacementRef) -> Result<Option<i64
                 .filter(Placement::slug.eq(key.clone()) & Placement::kept())
                 .value(Placement::id)
                 .await?;
-            if by_slug.is_some() || !is_key(key) {
+            if by_slug.is_some() {
                 return Ok(by_slug);
             }
-            let Ok(id) = key.parse::<i64>() else {
+            let Some(id) = int_key(key) else {
                 return Ok(None);
             };
             Ok(Placement::query()
@@ -65,10 +76,10 @@ pub(crate) async fn category_key(category: &CategoryRef) -> Result<Option<i64>, 
                 .filter(Category::slug.eq(key.clone()) & Category::kept())
                 .value(Category::id)
                 .await?;
-            if by_slug.is_some() || !is_key(key) {
+            if by_slug.is_some() {
                 return Ok(by_slug);
             }
-            let Ok(id) = key.parse::<i64>() else {
+            let Some(id) = int_key(key) else {
                 return Ok(None);
             };
             Ok(Category::query()
@@ -91,5 +102,9 @@ mod tests {
         assert!(!is_key(""));
         assert!(!is_key("12a"));
         assert!(!is_key("-1"));
+        assert!(is_key("0"));
+        for padded in ["05", "+5", " 5", "5 ", "007"] {
+            assert!(!is_key(padded), "{padded:?}");
+        }
     }
 }

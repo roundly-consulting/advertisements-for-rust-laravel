@@ -11,7 +11,13 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("advertisements", |table| {
             table.id();
+            // `ADVERTISEMENTS_KEY_TYPE`: the crate's `uuid-keys` / `ulid-keys` feature picks the column.
+            #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
             table.nullable_morphs("author");
+            #[cfg(feature = "uuid-keys")]
+            table.nullable_uuid_morphs("author");
+            #[cfg(feature = "ulid-keys")]
+            table.nullable_ulid_morphs("author");
             table.jsonb("name");
             table.jsonb("slug");
             table.foreign_id("category_id").nullable().constrained().null_on_delete();

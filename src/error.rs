@@ -38,9 +38,10 @@ pub enum AdvertisementsError {
     #[status(500)]
     ViewNotFound(String),
 
-    /// A host model reference whose key isn't an integer: the author columns hold integer keys
-    /// (`ADVERTISEMENTS_KEY_TYPE=bigint`).
-    #[error("Only integer model keys are supported, [{}#{}] given.", .0.kind, .0.id)]
+    /// A host model reference whose key doesn't fit the author columns: integers in canonical
+    /// form (`ADVERTISEMENTS_KEY_TYPE=bigint`), or UUIDs / ULIDs with the `uuid-keys` /
+    /// `ulid-keys` feature.
+    #[error("Only {} model keys are supported, [{}#{}] given.", crate::keys::described(), .0.kind, .0.id)]
     #[status(422)]
     UnsupportedKey(ModelRef),
 

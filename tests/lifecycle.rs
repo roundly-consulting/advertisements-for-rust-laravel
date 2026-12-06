@@ -472,3 +472,39 @@ async fn a_price_set_in_memory_saves(app: Application) -> laravel::Result<()> {
     assert_eq!(ad.price()?, None);
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn digit_keys_resolve_only_in_their_canonical_form(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let placement = create!(Placement {
+        name: Translations::single("en", "Sidebar"),
+    })
+    .await?;
+    let api = advertisements().await?;
+    let ad = api.create(AdvertisementData::new("Sale")).await?;
+    let ad = api.publish(&ad, None).await?;
+    api.for_ad(&ad).placements().attach(&[(&placement).into()]).await?;
+    let id = placement.id;
+    assert!(api.for_ad(&ad).runs_in(&id.to_string().as_str().into()).await?);
+    // One row never answers to many spellings of its key.
+    for spelling in [format!("0{id}"), format!("+{id}"), format!(" {id}")] {
+        assert!(
+            !api.for_ad(&ad).runs_in(&spelling.as_str().into()).await?,
+            "{spelling:?}"
+        );
+    }
+    let padded = api
+        .create(AdvertisementData::new("Padded").author(ModelRef::new("user", RefKey::String("07".into()))))
+        .await;
+    assert!(matches!(padded, Err(AdvertisementsError::UnsupportedKey(_))));
+    Ok(())
+}
+
+#[tokio::test]
+async fn outside_an_application_the_api_is_an_error_not_a_panic() {
+    let error = advertisements().await.err().unwrap_or_else(|| panic!("resolved"));
+    assert!(
+        error.to_string().contains("needs a running Laravel Rust application"),
+        "{error}"
+    );
+}

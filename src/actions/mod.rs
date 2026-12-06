@@ -35,9 +35,10 @@ pub use unpublish_advertisement::UnpublishAdvertisement;
 pub use update_advertisement::UpdateAdvertisement;
 
 use laravel::db;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::error::{AdvertisementsError, framework};
+use crate::keys::{self, AuthorId};
 
 pub(crate) async fn transaction<T>(
     work: impl AsyncFnOnce() -> Result<T, AdvertisementsError>,
@@ -47,15 +48,10 @@ pub(crate) async fn transaction<T>(
         .map_err(AdvertisementsError::lift)
 }
 
-/// The author's morph name and integer key.
-pub(crate) fn author_columns(author: &ModelRef) -> Result<(String, i64), AdvertisementsError> {
-    match author.id {
-        RefKey::Int(id) => Ok((author.kind.clone(), id)),
-        RefKey::String(ref key) => key
-            .parse::<i64>()
-            .ok()
-            .filter(|_| key.bytes().all(|byte| byte.is_ascii_digit()))
-            .map(|id| (author.kind.clone(), id))
-            .ok_or_else(|| AdvertisementsError::UnsupportedKey(author.clone())),
-    }
+/// The author's morph name and key.
+pub(crate) fn author_columns(author: &ModelRef) -> Result<(String, AuthorId), AdvertisementsError> {
+    // Only a key the columns hold, and an integer only in canonical form: `"07"` never aliases user 7.
+    keys::parse(author)
+        .map(|id| (author.kind.clone(), id))
+        .ok_or_else(|| AdvertisementsError::UnsupportedKey(author.clone()))
 }

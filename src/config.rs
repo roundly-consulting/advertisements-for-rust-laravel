@@ -7,6 +7,8 @@ use laravel::config::Section;
 use laravel::context::Context;
 use package_toolkit_for_rust_laravel::config::{ConfigError, ensure_one_of};
 
+use crate::keys;
+
 /// `ADVERTISEMENTS_GEO_MATCH_WHEN_UNKNOWN`: an unplaceable viewer sees untargeted ads only.
 pub const UNKNOWN_UNTARGETED_ONLY: &str = "untargeted_only";
 /// `ADVERTISEMENTS_GEO_MATCH_WHEN_UNKNOWN`: an unplaceable viewer sees every active ad.
@@ -26,7 +28,8 @@ pub struct AdvertisementsConfig {
     #[env("ADVERTISEMENTS_RUN_MIGRATIONS", default = true)]
     pub run_migrations: bool,
 
-    /// The key type of the author columns (`ADVERTISEMENTS_KEY_TYPE`): only `bigint` is supported.
+    /// The key type of the author columns (`ADVERTISEMENTS_KEY_TYPE`): `bigint`, or `uuid` / `ulid`
+    /// with the matching `uuid-keys` / `ulid-keys` feature (a model's field types follow the build).
     #[env("ADVERTISEMENTS_KEY_TYPE", default = "bigint")]
     pub key_type: String,
 
@@ -133,10 +136,21 @@ impl AdvertisementsConfig {
     ///
     /// # Errors
     ///
-    /// The first problem: a key type other than `bigint`, an unknown `match_when_unknown`, or a
+    /// The first problem: a key type other than the one this build stores, an unknown `match_when_unknown`, or a
     /// junk responsive width.
     pub fn validate(&self) -> Result<(), ConfigError> {
-        ensure_one_of("advertisements.key_type", or(&self.key_type, "bigint"), &["bigint"])?;
+        let key_type = or(&self.key_type, "bigint").to_ascii_lowercase();
+        ensure_one_of("advertisements.key_type", &key_type, &["bigint", "uuid", "ulid"])?;
+        if key_type != keys::author_key_type() {
+            return Err(ConfigError::invalid(
+                "advertisements.key_type",
+                &self.key_type,
+                format!(
+                    "expected {}, the type this build stores (enable the `uuid-keys` or `ulid-keys` feature for another)",
+                    keys::author_key_type()
+                ),
+            ));
+        }
         self.unknown_viewers_see_all()?;
         self.responsive_widths_list()?;
         Ok(())

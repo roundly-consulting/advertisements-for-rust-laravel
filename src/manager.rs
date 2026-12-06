@@ -108,10 +108,11 @@ impl AdvertisementsApi for AdvertisementsManager {
         placement: &PlacementRef,
         attributes: &[(String, String)],
     ) -> Result<String, AdvertisementsError> {
-        let renderer: Arc<dyn CreativeRenderer> = match laravel::resolve::<dyn CreativeRenderer>().await {
-            Ok(bound) => Arc::from(bound),
-            Err(_) => Arc::new(CreativeResolver),
-        };
+        let renderer: Arc<dyn CreativeRenderer> =
+            match package_toolkit_for_rust_laravel::app::resolve::<dyn CreativeRenderer>().await {
+                Ok(bound) => Arc::from(bound),
+                Err(_) => Arc::new(CreativeResolver),
+            };
         renderer.render(advertisement, placement, attributes).await
     }
 

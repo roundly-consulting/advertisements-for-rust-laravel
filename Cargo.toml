@@ -41,6 +41,10 @@ mysql = [
     "money-for-rust-laravel/mysql",
     "sluggable-for-rust-laravel/mysql",
 ]
+## Author keys as UUIDs (`ADVERTISEMENTS_KEY_TYPE=uuid`): `author_id` is a UUID column.
+uuid-keys = []
+## Author keys as ULIDs (`ADVERTISEMENTS_KEY_TYPE=ulid`): `author_id` is a ULID column.
+ulid-keys = []
 
 [package.metadata.docs.rs]
 features = ["sqlite"]

@@ -19,11 +19,19 @@ All notable changes to `advertisements-for-rust-laravel` are documented in this 
   retry).
 - The targeting pre-pass reads only `id` and `targeting`.
 - `AdvertisementEvent::tracked()` hides trashed ads.
+- A digit-only placement or category reference and a string author key are read only in canonical
+  form: `"05"` no longer names row 5 (PHP twin too).
+- `advertisements()` and the creative renderer lookup return `NoApplication` outside a running
+  application instead of panicking.
 
 ### Added
 
 - `Category::advertisements()`, `AdvertisementEvent::placement()`, `Advertisement::set_price` and
   `From<&Request> for Viewer`.
+- UUID and ULID author keys: the `uuid-keys` / `ulid-keys` features (`AuthorId`,
+  `author_key_type()`), matching `ADVERTISEMENTS_KEY_TYPE=uuid|ulid`.
+- `ModelRef`, `RefKey`, `async_trait` and the enum `Helpers` are re-exported at the crate root.
+- CI runs the doctests and the key-type tests.
 
 ### Added
 

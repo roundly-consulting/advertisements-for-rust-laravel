@@ -36,7 +36,6 @@ cargo add sluggable-for-rust-laravel
 cargo add money-for-rust-laravel
 cargo add geolocation-for-rust-laravel
 cargo add http-client-rate-limits-for-rust-laravel
-cargo add package-toolkit-for-rust-laravel
 ```
 
 Your code names the providers and types of the crates it builds on, which it doesn't re-export.

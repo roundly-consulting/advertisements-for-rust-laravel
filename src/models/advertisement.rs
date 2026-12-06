@@ -14,6 +14,7 @@ use crate::config::AdvertisementsConfig;
 use crate::data::Meta;
 use crate::enums::{AdvertisementEventType, AdvertisementStatus};
 use crate::error::AdvertisementsError;
+use crate::keys::{self, AuthorId};
 use crate::models::{AdvertisementEvent, Category, Placement, now};
 use crate::targeting::Targeting;
 use crate::translations::Translations;
@@ -31,8 +32,8 @@ pub struct Advertisement {
     pub id: i64,
     /// The author's morph name.
     pub author_type: Option<String>,
-    /// The author's key.
-    pub author_id: Option<i64>,
+    /// The author's key: an integer, or a UUID / ULID with the `uuid-keys` / `ulid-keys` feature.
+    pub author_id: Option<AuthorId>,
     /// The name per locale.
     pub name: Translations,
     /// The slug per locale (generated from the name).
@@ -158,12 +159,13 @@ impl Advertisement {
         Self::status.eq(AdvertisementStatus::Archived)
     }
 
-    /// Written by `author` (none for a non-integer key: the columns hold integer keys).
+    /// Written by `author` (none for a key the author columns can't hold: see
+    /// [`AuthorId`](crate::AuthorId); an integer key only in canonical form).
     #[must_use]
     pub fn for_author(author: &ModelRef) -> Condition {
-        match author.id {
-            RefKey::Int(id) => Self::author_type.eq(Some(author.kind.clone())) & Self::author_id.eq(Some(id)),
-            RefKey::String(_) => laravel::db::any(Vec::<Condition>::new()),
+        match keys::parse(author) {
+            Some(id) => Self::author_type.eq(Some(author.kind.clone())) & Self::author_id.eq(Some(id)),
+            None => laravel::db::any(Vec::<Condition>::new()),
         }
     }
 
@@ -285,7 +287,7 @@ impl Advertisement {
     #[must_use]
     pub fn author(&self) -> Option<ModelRef> {
         match (&self.author_type, self.author_id) {
-            (Some(kind), Some(id)) => Some(ModelRef::new(kind.clone(), RefKey::Int(id))),
+            (Some(kind), Some(id)) => Some(ModelRef::new(kind.clone(), keys::to_ref(id))),
             _ => None,
         }
     }

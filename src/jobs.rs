@@ -9,7 +9,7 @@ use crate::models::Advertisement;
 
 /// Records one impression or click on a worker (the PHP `RecordAdvertisementEventJob`). It carries
 /// the ad's id, the resolved placement id and the viewer data, never request state; an ad
-/// deleted for good by then is skipped.
+/// trashed or deleted by then records nothing (PHP's soft-delete scoped `find` gives null).
 #[derive(Debug, Clone, Queueable)]
 pub struct RecordAdvertisementEventJob {
     /// The advertisement.
