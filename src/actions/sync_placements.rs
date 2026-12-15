@@ -1,3 +1,4 @@
+use super::transaction;
 use crate::data::PlacementRef;
 use crate::error::AdvertisementsError;
 use crate::models::Advertisement;
@@ -20,17 +21,21 @@ impl SyncPlacements {
     ///
     /// # Errors
     ///
-    /// A database error.
+    /// A database error (an id that names no placement fails its foreign key); nothing changes then.
     pub async fn execute(
         &self,
         advertisement: &Advertisement,
         placements: &[PlacementRef],
     ) -> Result<Advertisement, AdvertisementsError> {
         let keys = resolvers::placement_keys(placements).await?;
-        let current = placements::keys_of(advertisement.id).await?;
-        let gone: Vec<i64> = current.iter().copied().filter(|key| !keys.contains(key)).collect();
-        placements::detach(advertisement.id, &gone).await?;
-        placements::attach(advertisement.id, &keys).await?;
+        // One transaction: a failed attach (an id that names no placement) undoes the detach.
+        transaction(async || {
+            let current = placements::keys_of(advertisement.id).await?;
+            let gone: Vec<i64> = current.iter().copied().filter(|key| !keys.contains(key)).collect();
+            placements::detach(advertisement.id, &gone).await?;
+            placements::attach(advertisement.id, &keys).await
+        })
+        .await?;
         Ok(advertisement.clone())
     }
 }

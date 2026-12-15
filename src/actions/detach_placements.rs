@@ -1,3 +1,4 @@
+use super::transaction;
 use crate::data::PlacementRef;
 use crate::error::AdvertisementsError;
 use crate::models::Advertisement;
@@ -26,7 +27,7 @@ impl DetachPlacements {
         placements: &[PlacementRef],
     ) -> Result<Advertisement, AdvertisementsError> {
         let keys = resolvers::placement_keys(placements).await?;
-        placements::detach(advertisement.id, &keys).await?;
+        transaction(async || placements::detach(advertisement.id, &keys).await).await?;
         Ok(advertisement.clone())
     }
 }

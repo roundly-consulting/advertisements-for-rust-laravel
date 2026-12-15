@@ -8,6 +8,7 @@ All notable changes to `advertisements-for-rust-laravel` are documented in this 
 
 ### Fixed
 
+- Attaching, detaching and syncing placements is all or nothing: a failing id changes no row.
 - Slug history works: the provider observes ads, categories and placements with sluggable.
 - A moment passed to `publish`, `expire` or the data is cut to the second, so `publish(now)`
   publishes at once.
