@@ -8,6 +8,8 @@ All notable changes to `advertisements-for-rust-laravel` are documented in this 
 
 ### Fixed
 
+- Pruning counts an ad whose row went even when an `AdvertisementDeleted` listener then fails
+  (reported on its own); `force_delete` still returns the listener's error.
 - Category and placement slugs stay reserved by trashed rows (their unique index covers them)
   under `SLUGGABLE_INCLUDE_TRASHED=false` too.
 - A blank `ADVERTISEMENTS_FALLBACK_LOCALE` turns the fallback off, as documented and in PHP

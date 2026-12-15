@@ -2,12 +2,18 @@
 
 mod common;
 
+use advertisements_for_rust_laravel::events::AdvertisementDeleted;
 use advertisements_for_rust_laravel::{
     Advertisement, AdvertisementData, AdvertisementsConfig, Category, Placement, PlacementRef, Translations,
     advertisements,
 };
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::time::{SignedDuration, Timestamp};
+
+fn now() -> Timestamp {
+    laravel::now().timestamp()
+}
 
 fn kept(ad: &Advertisement) -> impl Future<Output = laravel::Result<Vec<i64>>> {
     let ad = ad.clone();
@@ -106,5 +112,39 @@ async fn f3_category_and_placement_slugs_stay_reserved_by_trashed_rows(app: Appl
     })
     .await?;
     assert_ne!(again.slug, top.slug);
+    Ok(())
+}
+
+fn failing_listener() -> Application {
+    common::configure()
+        .with_events(|events, _config| {
+            events.listen(async |_e: laravel::event::Event<AdvertisementDeleted>| {
+                Err::<(), laravel::Error>(laravel::Error::msg("listener failed"))
+            });
+        })
+        .create()
+}
+
+#[laravel::test(app = failing_listener)]
+async fn f4_prune_counts_an_ad_whose_row_went_even_when_a_listener_fails(app: Application) -> laravel::Result<()> {
+    app.freeze_second();
+    let api = advertisements().await?;
+    api.create(AdvertisementData::new("Old").expires_at(now() - SignedDuration::from_hours(1)))
+        .await?;
+    assert_eq!(api.prune(10).await?, 1);
+    assert_eq!(Advertisement::query().count().await?, 0);
+
+    api.create(AdvertisementData::new("Older").expires_at(now() - SignedDuration::from_hours(1)))
+        .await?;
+    app.command("advertisements:prune")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Pruned 1 advertisement(s).");
+
+    let ad = api.create(AdvertisementData::new("Kept")).await?;
+    assert!(
+        api.force_delete(&ad).await.is_err(),
+        "force_delete still returns the listener's error"
+    );
     Ok(())
 }

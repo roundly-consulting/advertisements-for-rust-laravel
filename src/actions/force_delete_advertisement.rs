@@ -24,10 +24,21 @@ impl ForceDeleteAdvertisement {
     ///
     /// A database error deleting the row (its creatives are then untouched).
     pub async fn execute(&self, advertisement: &Advertisement) -> Result<(), AdvertisementsError> {
+        self.delete(advertisement).await?;
+        Self::announce(advertisement).await
+    }
+
+    /// Deletes the row, then its creatives (a failed cleanup is reported).
+    pub(crate) async fn delete(&self, advertisement: &Advertisement) -> Result<(), AdvertisementsError> {
         advertisement.clone().delete().await?;
         if let Err(error) = creatives::delete_creatives(advertisement).await {
             laravel::report(crate::error::framework(error));
         }
+        Ok(())
+    }
+
+    /// Dispatches [`AdvertisementDeleted`] for a deleted row.
+    pub(crate) async fn announce(advertisement: &Advertisement) -> Result<(), AdvertisementsError> {
         AdvertisementDeleted {
             advertisement: advertisement.clone(),
         }
