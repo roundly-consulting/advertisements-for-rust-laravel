@@ -43,6 +43,8 @@ impl Sluggable for Placement {
             .immutable()
             .manual(ManualSlugPolicy::Strict)
             .soft_deletes(Self::deleted_at)
+            // The unique index covers trashed rows, whatever sluggable's global default says.
+            .include_trashed(true)
             .route_key(true)])
     }
 }

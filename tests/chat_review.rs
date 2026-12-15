@@ -3,8 +3,10 @@
 mod common;
 
 use advertisements_for_rust_laravel::{
-    Advertisement, AdvertisementData, AdvertisementsConfig, Placement, PlacementRef, Translations, advertisements,
+    Advertisement, AdvertisementData, AdvertisementsConfig, Category, Placement, PlacementRef, Translations,
+    advertisements,
 };
+use laravel::model::create;
 use laravel::testing::prelude::*;
 
 fn kept(ad: &Advertisement) -> impl Future<Output = laravel::Result<Vec<i64>>> {
@@ -73,5 +75,36 @@ async fn f2_an_unset_fallback_locale_is_the_applications(app: Application) -> la
     let mut ad = Advertisement::factory().create().await?;
     ad.name = Translations::single("de", "Angebot").with("sk", "Zlava");
     assert_eq!(ad.name_in("fr").as_deref(), Some("Zlava"));
+    Ok(())
+}
+
+fn trashed_slugs_free() -> Application {
+    common::create_with(&[("SLUGGABLE_INCLUDE_TRASHED", "false")])
+}
+
+#[laravel::test(app = trashed_slugs_free)]
+async fn f3_category_and_placement_slugs_stay_reserved_by_trashed_rows(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let mut shoes = create!(Category {
+        name: Translations::single("en", "Shoes"),
+    })
+    .await?;
+    shoes.trash().await?;
+    let again = create!(Category {
+        name: Translations::single("en", "Shoes"),
+    })
+    .await?;
+    assert_ne!(again.slug, shoes.slug, "the unique index covers trashed rows");
+
+    let mut top = create!(Placement {
+        name: Translations::single("en", "Top"),
+    })
+    .await?;
+    top.trash().await?;
+    let again = create!(Placement {
+        name: Translations::single("en", "Top"),
+    })
+    .await?;
+    assert_ne!(again.slug, top.slug);
     Ok(())
 }

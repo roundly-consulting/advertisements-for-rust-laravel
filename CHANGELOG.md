@@ -8,6 +8,8 @@ All notable changes to `advertisements-for-rust-laravel` are documented in this 
 
 ### Fixed
 
+- Category and placement slugs stay reserved by trashed rows (their unique index covers them)
+  under `SLUGGABLE_INCLUDE_TRASHED=false` too.
 - A blank `ADVERTISEMENTS_FALLBACK_LOCALE` turns the fallback off, as documented and in PHP
   (Laravel Rust read it as unset, so the application's fallback applied).
 - Attaching, detaching and syncing placements is all or nothing: a failing id changes no row.
