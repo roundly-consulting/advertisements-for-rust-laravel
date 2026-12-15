@@ -3,7 +3,7 @@
 // One flag per PHP setting: the twin's config keys, not a state machine.
 #![allow(clippy::struct_excessive_bools)]
 
-use laravel::config::Section;
+use laravel::config::{Env, Section};
 use laravel::context::Context;
 use package_toolkit_for_rust_laravel::config::{ConfigError, ensure_one_of};
 
@@ -108,6 +108,16 @@ pub struct AdvertisementsConfig {
     /// Stamp tracking rows with the viewer's country and location (`ADVERTISEMENTS_GEO_STAMP`).
     #[env("ADVERTISEMENTS_GEO_STAMP", default = true)]
     pub stamp_events: bool,
+}
+
+/// The env variable of [`AdvertisementsConfig::fallback_locale`].
+pub(crate) const FALLBACK_LOCALE: &str = "ADVERTISEMENTS_FALLBACK_LOCALE";
+
+/// Whether `key` is set in `env` but blank (`""`, `null`, `empty`, …). Laravel Rust's `Env` reads
+/// such a value as unset and has no presence check, so this looks the name up in the key list its
+/// `Debug` prints (names only, never values).
+pub(crate) fn env_is_blank(env: &Env, key: &str) -> bool {
+    env.get::<String>(key).is_none() && format!("{env:?}").contains(&format!("{key:?}"))
 }
 
 fn blank(value: &str) -> bool {
@@ -262,6 +272,20 @@ impl AdvertisementsConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_blank_variable_is_told_apart_from_an_unset_one() {
+        let env: Env = [("ADVERTISEMENTS_FALLBACK_LOCALE", ""), ("OTHER", "null")]
+            .into_iter()
+            .collect();
+        assert!(env_is_blank(&env, FALLBACK_LOCALE));
+        assert!(env_is_blank(&env, "OTHER"), "null counts as blank");
+        let env: Env = [("X_ADVERTISEMENTS_FALLBACK_LOCALE", "")].into_iter().collect();
+        assert!(!env_is_blank(&env, FALLBACK_LOCALE), "only the exact name");
+        let env: Env = [("ADVERTISEMENTS_FALLBACK_LOCALE", "de")].into_iter().collect();
+        assert!(!env_is_blank(&env, FALLBACK_LOCALE));
+        assert!(!env_is_blank(&Env::default(), FALLBACK_LOCALE));
+    }
 
     #[test]
     fn defaults_outside_an_application() {

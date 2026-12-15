@@ -10,7 +10,7 @@ use media_library_for_rust_laravel::ModelRegistry;
 use package_toolkit_for_rust_laravel::config::ConfigError;
 
 use crate::NAMESPACE;
-use crate::config::AdvertisementsConfig;
+use crate::config::{AdvertisementsConfig, FALLBACK_LOCALE};
 use crate::contract::AdvertisementsApi;
 use crate::creatives::{CreativeRenderer, CreativeResolver};
 use crate::error::AdvertisementsError;
@@ -44,6 +44,11 @@ impl ServiceProvider for AdvertisementsServiceProvider {
     fn config(&self, config: &mut Config, env: &Env) {
         package_toolkit_for_rust_laravel::configure(config, env);
         config.discover(env!("CARGO_CRATE_NAME"), env);
+        // PHP reads a blank `ADVERTISEMENTS_FALLBACK_LOCALE=` as "no fallback", but `Env::get` reads
+        // it as unset (the application's fallback): keep the blank so it turns the fallback off.
+        if crate::config::env_is_blank(env, FALLBACK_LOCALE) {
+            config.section_mut::<AdvertisementsConfig>().fallback_locale = Some(String::new());
+        }
     }
 
     fn register(&self, app: &mut Registrar) {
