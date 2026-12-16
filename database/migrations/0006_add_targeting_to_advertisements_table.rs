@@ -1,8 +1,8 @@
 //! Geo targeting: the rules, and the radius center as indexed-friendly columns.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .alter("advertisements", |table| {
             table.after("meta", |table| {

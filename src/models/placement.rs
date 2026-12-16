@@ -1,6 +1,7 @@
 use laravel::db::{Condition, col};
 use laravel::model::{Changes, Draft, Faker, Hooks, IntoCreate, create, factory, model, update};
 use laravel::time::Timestamp;
+use package_toolkit_for_rust_laravel::database::SoftDeletable;
 use sluggable_for_rust_laravel::{ManualSlugPolicy, SlugDefinition, SlugOptions, Sluggable};
 
 use crate::config::AdvertisementsConfig;
@@ -33,6 +34,11 @@ pub struct Placement {
     pub updated_at: Option<Timestamp>,
     /// Soft-deleted.
     pub deleted_at: Option<Timestamp>,
+}
+
+/// PHP's `SoftDeletes`: trashed rows stay out of slug lookups and route binding.
+impl SoftDeletable for Placement {
+    const DELETED_AT: Option<&'static str> = Some("deleted_at");
 }
 
 impl Sluggable for Placement {

@@ -1,8 +1,8 @@
 //! Placements: a string slug, a translatable name, optional pixel dimensions and soft deletes.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("placements", |table| {
             table.id();

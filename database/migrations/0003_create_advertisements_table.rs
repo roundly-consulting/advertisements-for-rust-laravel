@@ -2,12 +2,12 @@
 //! meta, counters, the status snapshot and the dates, with one unique slug index per supported
 //! locale (trashed rows included).
 
-use laravel::db::AnyTransaction;
-use laravel::db::sqlx::AssertSqlSafe;
+use laravel::db::Transaction;
+use laravel::db::AssertSqlSafe;
 use money_for_rust_laravel::{CurrencyColumn, MoneyBlueprint};
 use sluggable_for_rust_laravel::{Engine, SlugIndexSpec, SlugStorage, plan};
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("advertisements", |table| {
             table.id();

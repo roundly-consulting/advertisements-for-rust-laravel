@@ -25,6 +25,20 @@ fn sqlite() -> laravel::Result<bool> {
     Ok(db::default_connection()?.driver() == db::Driver::Sqlite)
 }
 
+/// `cast(column as <type>)` for a text or float type; MySQL spells them `char` and `double`.
+fn cast(column: &str, sql_type: &str) -> laravel::Result<String> {
+    let mysql = matches!(
+        db::default_connection()?.driver(),
+        db::Driver::MySql | db::Driver::MariaDb
+    );
+    let sql_type = match (mysql, sql_type) {
+        (true, "text") => "char",
+        (true, "double precision") => "double",
+        _ => sql_type,
+    };
+    Ok(format!("cast({column} as {sql_type})"))
+}
+
 /// Compares byte for byte on SQLite (where the PHP twin wrote the fixture), by content elsewhere:
 /// PostgreSQL and MySQL reorder JSON keys.
 fn assert_golden(name: &str, actual: &Value) -> laravel::Result<()> {
@@ -482,7 +496,7 @@ async fn statuses(ids: &Ids) -> laravel::Result<Value> {
 async fn raw_json(table: &str, column: &str, id: i64) -> laravel::Result<Value> {
     let raw: Option<String> = db::table(table)
         .filter(db::col("id").eq(id))
-        .value::<Option<String>>(db::raw!(db::sqlx::AssertSqlSafe(format!("cast({column} as text)"))))
+        .value::<Option<String>>(db::raw!(db::AssertSqlSafe(cast(column, "text")?)))
         .await?
         .flatten();
     Ok(raw.map_or(Value::Null, |raw| serde_json::from_str(&raw).unwrap_or(Value::Null)))
@@ -491,7 +505,7 @@ async fn raw_json(table: &str, column: &str, id: i64) -> laravel::Result<Value> 
 async fn raw_text(column: &str, id: i64) -> laravel::Result<Option<String>> {
     Ok(db::table("advertisements")
         .filter(db::col("id").eq(id))
-        .value::<Option<String>>(db::raw!(db::sqlx::AssertSqlSafe(format!("cast({column} as text)"))))
+        .value::<Option<String>>(db::raw!(db::AssertSqlSafe(cast(column, "text")?)))
         .await?
         .flatten())
 }
@@ -499,9 +513,7 @@ async fn raw_text(column: &str, id: i64) -> laravel::Result<Option<String>> {
 async fn raw_float(column: &str, id: i64) -> laravel::Result<Value> {
     let value: Option<f64> = db::table("advertisements")
         .filter(db::col("id").eq(id))
-        .value::<Option<f64>>(db::raw!(db::sqlx::AssertSqlSafe(format!(
-            "cast({column} as double precision)"
-        ))))
+        .value::<Option<f64>>(db::raw!(db::AssertSqlSafe(cast(column, "double precision")?)))
         .await?
         .flatten();
     Ok(value.map_or(Value::Null, |value| json!(value)))

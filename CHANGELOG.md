@@ -40,6 +40,12 @@ All notable changes to `advertisements-for-rust-laravel` are documented in this 
 - `ModelRef`, `RefKey`, `async_trait` and the enum `Helpers` are re-exported at the crate root.
 - CI runs the doctests and the key-type tests.
 
+### Changed
+
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
+- `Advertisement`, `Category` and `Placement` implement the toolkit's `SoftDeletable`
+  (`DELETED_AT = Some("deleted_at")`), which sluggable now requires of every `Sluggable` model.
+
 ### Added
 
 - Port of `advertisements-for-laravel` 2.0: categories (tree), placements, advertisements with

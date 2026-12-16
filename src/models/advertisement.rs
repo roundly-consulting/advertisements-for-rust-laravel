@@ -5,6 +5,7 @@ use laravel::model::{Changes, Draft, Faker, Hooks, IntoCreate, create, factory, 
 use laravel::numeric::Decimal;
 use laravel::time::{SignedDuration, Timestamp};
 use money_for_rust_laravel::{Money, MoneyColumns};
+use package_toolkit_for_rust_laravel::database::SoftDeletable;
 use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
 use sluggable_for_rust_laravel::{
     EmptySourcePolicy, LocaleFallback, SlugDefinition, SlugOptions, Sluggable, TargetLocales, UpdatePolicy,
@@ -76,6 +77,11 @@ pub struct Advertisement {
     pub updated_at: Option<Timestamp>,
     /// Soft-deleted.
     pub deleted_at: Option<Timestamp>,
+}
+
+/// PHP's `SoftDeletes`: trashed rows stay out of slug lookups and route binding.
+impl SoftDeletable for Advertisement {
+    const DELETED_AT: Option<&'static str> = Some("deleted_at");
 }
 
 impl Sluggable for Advertisement {

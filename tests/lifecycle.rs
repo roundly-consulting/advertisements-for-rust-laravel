@@ -447,7 +447,7 @@ async fn one_ad_that_fails_to_prune_never_blocks_the_others(app: Application) ->
     }
     let stuck = expired[0].id;
     laravel::db::default_connection()?
-        .query(laravel::db::sqlx::AssertSqlSafe(format!(
+        .query(laravel::db::AssertSqlSafe(format!(
             "CREATE TRIGGER keep_one BEFORE DELETE ON advertisements WHEN OLD.id = {stuck} \
              BEGIN SELECT RAISE(ABORT, 'locked'); END"
         )))

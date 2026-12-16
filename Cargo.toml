@@ -50,7 +50,7 @@ ulid-keys = []
 features = ["sqlite"]
 
 [dependencies]
-laravel-rust = { version = "0.2", default-features = false, features = ["database", "minijinja"] }
+laravel-rust = { version = "0.3", default-features = false, features = ["database", "minijinja"] }
 package-toolkit-for-rust-laravel = { version = "0.1", path = "../package-toolkit-for-rust-laravel", features = ["database"] }
 enums-for-rust-laravel = { version = "0.1", path = "../enums-for-rust-laravel" }
 geolocation-for-rust-laravel = { version = "0.1", path = "../geolocation-for-rust-laravel" }
@@ -62,7 +62,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
 
 [dev-dependencies]
-laravel-rust = { version = "0.2", default-features = false, features = ["database-sqlite", "minijinja"] }
+laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite", "minijinja"] }
 testing-for-rust-laravel = { version = "0.1", path = "../testing-for-rust-laravel", features = ["schema"] }
 http-client-rate-limits-for-rust-laravel = { version = "0.1", path = "../http-client-rate-limits-for-rust-laravel" }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
