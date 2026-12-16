@@ -10,9 +10,10 @@ compile_error!("enable one of the `ulid-keys` and `uuid-keys` features, not both
 /// the `ulid-keys` / `uuid-keys` feature (`ADVERTISEMENTS_KEY_TYPE`).
 #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
 pub type AuthorId = i64;
-/// The key of an author (the `ulid-keys` feature).
+/// The key of an author (the `ulid-keys` feature): stored, bound and printed lower case, as PHP's
+/// `HasUlids` writes it; read in either case.
 #[cfg(feature = "ulid-keys")]
-pub type AuthorId = laravel::str::Ulid;
+pub type AuthorId = package_toolkit_for_rust_laravel::ulid::LowerUlid;
 /// The key of an author (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type AuthorId = laravel::str::Uuid;

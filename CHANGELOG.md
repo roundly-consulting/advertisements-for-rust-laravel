@@ -45,6 +45,10 @@ All notable changes to `advertisements-for-rust-laravel` are documented in this 
 - Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
 - `Advertisement`, `Category` and `Placement` implement the toolkit's `SoftDeletable`
   (`DELETED_AT = Some("deleted_at")`), which sluggable now requires of every `Sluggable` model.
+- With `ulid-keys`, `AuthorId` is the toolkit's `LowerUlid`: author ULIDs are bound, stored and
+  printed lower case, as PHP's `HasUlids` writes them, so the rows PHP wrote are found. An author
+  key still reads in either case. Hosts with author rows an earlier build stored upper case lower
+  them once (`update advertisements set author_id = lower(author_id)`).
 
 ### Added
 

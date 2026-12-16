@@ -20,7 +20,7 @@ fn key() -> String {
     if author_key_type() == "uuid" {
         "0193b6a2-6f1e-7c3a-9d2b-4c5e6f708192".to_owned()
     } else {
-        "01HZY3M5Q8V2N4K6R9T0W1X2Y3".to_owned()
+        "01hzy3m5q8v2n4k6r9t0w1x2y3".to_owned()
     }
 }
 
@@ -83,4 +83,29 @@ async fn the_bigint_key_type_stops_this_build() {
         "a bigint key type booted a {} build",
         author_key_type()
     );
+}
+
+/// PHP's `HasUlids` stores keys lower case: a ULID author is written lower case, matches the rows
+/// PHP wrote, and reads back as the same lower-case reference whatever case it came in.
+#[cfg(feature = "ulid-keys")]
+#[laravel::test(app = keyed)]
+async fn ulid_authors_are_stored_and_matched_lower_case(_app: Application) -> laravel::Result<()> {
+    let upper = ModelRef::new("seller", RefKey::String(key().to_ascii_uppercase()));
+    let lower = ModelRef::new("seller", RefKey::String(key()));
+    let api = advertisements().await?;
+    let ad = api.create(AdvertisementData::new("Bike").author(upper)).await?;
+
+    let stored: Vec<String> = laravel::db::table("advertisements")
+        .select(["author_id"])
+        .pluck("author_id")
+        .await?;
+    assert_eq!(stored, [key()]);
+    assert_eq!(ad.author(), Some(lower.clone()));
+
+    let found = Advertisement::query()
+        .filter(Advertisement::for_author(&lower))
+        .get()
+        .await?;
+    assert_eq!(found.iter().map(|ad| ad.id).collect::<Vec<_>>(), [ad.id]);
+    Ok(())
 }
