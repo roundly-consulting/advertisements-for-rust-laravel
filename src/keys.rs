@@ -13,7 +13,7 @@ pub type AuthorId = i64;
 /// The key of an author (the `ulid-keys` feature): stored, bound and printed lower case, as PHP's
 /// `HasUlids` writes it; read in either case.
 #[cfg(feature = "ulid-keys")]
-pub type AuthorId = package_toolkit_for_rust_laravel::ulid::LowerUlid;
+pub type AuthorId = laravel::str::Ulid;
 /// The key of an author (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type AuthorId = laravel::str::Uuid;
@@ -50,7 +50,15 @@ pub(crate) fn parse(author: &ModelRef) -> Option<AuthorId> {
     {
         author.int_key()
     }
-    #[cfg(any(feature = "ulid-keys", feature = "uuid-keys"))]
+    // One case only: a mixed-case ULID is another key (`Ulid` itself reads any case).
+    #[cfg(feature = "ulid-keys")]
+    {
+        match &author.id {
+            RefKey::String(key) => package_toolkit_for_rust_laravel::ulid::parse_one_case(key),
+            RefKey::Int(_) => None,
+        }
+    }
+    #[cfg(feature = "uuid-keys")]
     {
         match &author.id {
             RefKey::String(key) => key.parse().ok(),

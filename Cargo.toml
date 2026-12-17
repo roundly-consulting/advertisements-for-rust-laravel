@@ -1,6 +1,6 @@
 [package]
 name = "advertisements-for-rust-laravel"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Ad listings for Laravel Rust: placements, categories, money prices, localized slugs, geo targeting, creatives and impression/click tracking."
@@ -50,21 +50,21 @@ ulid-keys = []
 features = ["sqlite"]
 
 [dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database", "minijinja"] }
-package-toolkit-for-rust-laravel = { version = "0.1", features = ["database"] }
-enums-for-rust-laravel = { version = "0.1" }
-geolocation-for-rust-laravel = { version = "0.1" }
-media-library-for-rust-laravel = { version = "0.1" }
-money-for-rust-laravel = { version = "0.1" }
-sluggable-for-rust-laravel = { version = "0.1" }
+laravel-rust = { version = "0.4", default-features = false, features = ["database", "minijinja"] }
+package-toolkit-for-rust-laravel = { version = "0.2", features = ["database"] }
+enums-for-rust-laravel = { version = "0.2" }
+geolocation-for-rust-laravel = { version = "0.2" }
+media-library-for-rust-laravel = { version = "0.2" }
+money-for-rust-laravel = { version = "0.2" }
+sluggable-for-rust-laravel = { version = "0.2" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
 
 [dev-dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite", "minijinja"] }
-testing-for-rust-laravel = { version = "0.1", features = ["schema"] }
-http-client-rate-limits-for-rust-laravel = { version = "0.1" }
+laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite", "minijinja"] }
+testing-for-rust-laravel = { version = "0.2", features = ["schema"] }
+http-client-rate-limits-for-rust-laravel = { version = "0.2" }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 futures-util = "0.3"

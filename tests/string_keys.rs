@@ -24,6 +24,16 @@ fn key() -> String {
     }
 }
 
+/// `01Hzy3…`: upper and lower case letters in one key (a UUID keeps its digits only).
+fn mixed_case(key: &str) -> String {
+    if author_key_type() == "uuid" {
+        return "not-a-uuid-either".to_owned();
+    }
+    key.char_indices()
+        .map(|(at, c)| if at % 2 == 0 { c.to_ascii_uppercase() } else { c })
+        .collect()
+}
+
 #[laravel::test(app = keyed)]
 async fn a_string_keyed_author_is_stored_and_read_back(_app: Application) -> laravel::Result<()> {
     let seller = ModelRef::new("seller", RefKey::String(key()));
@@ -56,6 +66,8 @@ async fn an_integer_or_malformed_key_is_refused(_app: Application) -> laravel::R
     for author in [
         ModelRef::new("seller", RefKey::Int(7)),
         ModelRef::new("seller", RefKey::String("not-a-key".into())),
+        // One case only: a mixed-case ULID is another key.
+        ModelRef::new("seller", RefKey::String(mixed_case(&key()))),
     ] {
         let refused = api.create(AdvertisementData::new("Bike").author(author)).await;
         let Err(error @ AdvertisementsError::UnsupportedKey(_)) = refused else {

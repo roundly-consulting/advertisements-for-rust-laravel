@@ -4,6 +4,16 @@ All notable changes to `advertisements-for-rust-laravel` are documented in this 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- Builds on Laravel Rust 0.4 (`laravel-rust = "0.4"`) and the 0.2 roundly crates (toolkit, enums,
+  geolocation, media-library, money, sluggable).
+- **Breaking:** with `ulid-keys`, `AuthorId` is `laravel::str::Ulid` (the toolkit's `LowerUlid` is
+  gone). Author ULIDs still bind, store and print lower case; a mixed-case author key is still
+  refused (`UnsupportedKey`).
+
 ## 0.1.0 - 2026-12-16
 
 ### Fixed
